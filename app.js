@@ -7,6 +7,7 @@ const sampleSource = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(room
 const state = { guide:'thirds', variant:'full', visible:true, opacity:70, scale:100, guideRotation:0, guideX:0, guideY:0, color:'#e9ff95', width:2, imageAngle:0, quarterTurns:0, vertical:0, horizontal:0, crop:{x:7,y:6,w:86,h:88}, perspective:false, photo:sampleSource };
 const history = []; let historyIndex = -1;
 const photo = $('#roomPhoto'), stage = $('#photoStage'), svg = $('#guideSvg'); photo.src = sampleSource;
+if(window.matchMedia('(max-width: 800px)').matches) $('#advancedControls').removeAttribute('open');
 
 function snapshot(){ return JSON.stringify(state); }
 function remember(){ const item=snapshot(); if(history[historyIndex]===item) return; history.splice(historyIndex+1); history.push(item); historyIndex=history.length-1; }
@@ -50,7 +51,19 @@ function guideMarkup(){
   }
   if(state.guide==='triangle') return `<path d="M500 82L850 542H150Z" ${common}/><circle cx="500" cy="82" r="9" fill="${c}"/><circle cx="850" cy="542" r="9" fill="${c}"/><circle cx="150" cy="542" r="9" fill="${c}"/>`;
   if(state.guide==='symmetry') return `<path d="M500 0V620M0 310H1000" ${common}/><path d="M375 0V620M625 0V620" ${common} opacity=".55" stroke-dasharray="8 12"/>`;
-  if(state.guide==='radial') {let lines=''; for(let i=0;i<12;i++){const a=i*Math.PI/6; lines+=`<path d="M500 310L${500+700*Math.cos(a)} ${310+700*Math.sin(a)}" ${common}/>`;} return `${lines}<circle cx="500" cy="310" r="150" ${common} opacity=".7"/><circle cx="500" cy="310" r="9" fill="${c}"/>`;}
+  if(state.guide==='radial') {
+    const rect=stage.getBoundingClientRect();
+    const aspectCorrection=rect.width&&rect.height ? (rect.width/1000)/(rect.height/620) : 1;
+    let lines='';
+    if(state.variant!=='points'){
+      for(let i=0;i<12;i++){
+        const angle=i*Math.PI/6;
+        lines+=`<path d="M500 310L${500+900*Math.cos(angle)} ${310+900*aspectCorrection*Math.sin(angle)}" ${common}/>`;
+      }
+    }
+    const circles=state.variant==='vertical' ? `<ellipse cx="500" cy="310" rx="115" ry="${115*aspectCorrection}" ${common} opacity=".7"/><ellipse cx="500" cy="310" rx="230" ry="${230*aspectCorrection}" ${common} opacity=".45"/>` : '';
+    return `${lines}${circles}<circle cx="500" cy="310" r="9" fill="${c}"/>`;
+  }
   return `<g><rect x="225" y="220" width="330" height="76" rx="7" fill="${c}" opacity=".93"/><rect x="555" y="220" width="165" height="76" rx="7" fill="#c8df82" opacity=".93"/><rect x="720" y="220" width="55" height="76" rx="7" fill="#f19b71" opacity=".95"/><text x="246" y="249" fill="#1b261e" font-size="19" font-family="sans-serif" font-weight="700">60% <tspan font-size="13" font-weight="400">ベース</tspan></text><text x="575" y="249" fill="#1b261e" font-size="18" font-family="sans-serif" font-weight="700">30%</text><text x="731" y="249" fill="#1b261e" font-size="16" font-family="sans-serif" font-weight="700">10%</text><text x="225" y="330" fill="${c}" font-size="14" font-family="sans-serif">色の量を測定せず、配色バランスを目視で確認</text></g>`;
 }
 function render(){
@@ -98,7 +111,13 @@ $('#aspectList').addEventListener('click',e=>{if(!e.target.matches('button'))ret
 
 let dragGuide=null; svg.addEventListener('pointerdown',e=>{if(!state.visible)return;const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const m=p.matrixTransform(svg.getScreenCTM().inverse());dragGuide={x:m.x,y:m.y,ox:state.guideX,oy:state.guideY};svg.setPointerCapture(e.pointerId);});svg.addEventListener('pointermove',e=>{if(!dragGuide)return;const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const m=p.matrixTransform(svg.getScreenCTM().inverse());state.guideX=dragGuide.ox+m.x-dragGuide.x;state.guideY=dragGuide.oy+m.y-dragGuide.y;render();});svg.addEventListener('pointerup',()=>{if(dragGuide){dragGuide=null;remember();}});
 let cropDrag=null; $('#cropBox').addEventListener('pointerdown',e=>{const handle=e.target.dataset.handle;if(!handle)return;cropDrag={handle,startX:e.clientX,startY:e.clientY,crop:{...state.crop}};e.currentTarget.setPointerCapture(e.pointerId);});$('#cropBox').addEventListener('pointermove',e=>{if(!cropDrag)return;const dx=(e.clientX-cropDrag.startX)/stage.clientWidth*100,dy=(e.clientY-cropDrag.startY)/stage.clientHeight*100;let c={...cropDrag.crop}; const h=cropDrag.handle;if(h.includes('w')||h==='left'){c.x=Math.max(0,Math.min(c.x+dx,c.x+c.w-15));c.w=cropDrag.crop.w-(c.x-cropDrag.crop.x)}if(h.includes('e')||h==='right')c.w=Math.max(15,Math.min(100-c.x,cropDrag.crop.w+dx));if(h.includes('n')||h==='top'){c.y=Math.max(0,Math.min(c.y+dy,c.y+c.h-15));c.h=cropDrag.crop.h-(c.y-cropDrag.crop.y)}if(h.includes('s')||h==='bottom')c.h=Math.max(15,Math.min(100-c.y,cropDrag.crop.h+dy));state.crop=c;render();});$('#cropBox').addEventListener('pointerup',()=>{if(cropDrag){cropDrag=null;remember();}});
-$('#photoInput').addEventListener('change',e=>{const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{state.photo=reader.result;photo.src=reader.result;$('#emptyState').classList.add('hidden');remember();};reader.readAsDataURL(file);});
+function loadPhotoFile(file){
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{state.photo=reader.result;photo.src=reader.result;$('#emptyState').classList.add('hidden');remember()};
+  reader.readAsDataURL(file);
+}
+['photoInput','cameraInput'].forEach(id=>$('#'+id).addEventListener('change',event=>loadPhotoFile(event.target.files[0])));
 $('#undoButton').addEventListener('click',()=>{if(historyIndex>0)restore(historyIndex-1)});$('#redoButton').addEventListener('click',()=>{if(historyIndex<history.length-1)restore(historyIndex+1)});
 function drawGoldenGuideOnCanvas(ctx,width,height){
   const scaleX=width/1000, scaleY=height/620;
@@ -147,4 +166,6 @@ function exportImage(){
   return canvas.toDataURL('image/jpeg',.92);
 }
 function openModal(){const url=exportImage();$('#previewImage').src=url;$('#saveModal').classList.remove('hidden');}$('#previewButton').addEventListener('click',openModal);$('#saveButton').addEventListener('click',openModal);$('#closeModal').addEventListener('click',()=>$('#saveModal').classList.add('hidden'));$('#downloadButton').addEventListener('click',()=>{const a=document.createElement('a');a.href=exportImage();a.download='roomline-layout.jpg';a.click();$('#saveModal').classList.add('hidden');$('#toast').classList.remove('hidden');setTimeout(()=>$('#toast').classList.add('hidden'),2600);});
+let resizeFrame;
+window.addEventListener('resize',()=>{cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(render)});
 remember();render();

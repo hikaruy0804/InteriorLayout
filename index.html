@@ -64,10 +64,13 @@
               <label>ガイドの表示 <button class="switch on" id="visibilitySwitch" aria-label="ガイドの表示を切り替える"><i></i></button></label>
               <label>操作モード <span class="mode-pill" id="guideMode">移動・拡縮</span></label>
             </div>
-            <div class="slider-row"><label>透明度 <output id="opacityOut">70%</output></label><input id="opacityInput" type="range" min="15" max="100" value="70" /></div>
-            <div class="slider-row"><label>大きさ <output id="scaleOut">100%</output></label><input id="scaleInput" type="range" min="60" max="160" value="100" /></div>
-            <div class="slider-row"><label>回転 <output id="guideRotationOut">0°</output></label><input id="guideRotationInput" type="range" min="-45" max="45" value="0" /></div>
-            <div class="appearance-row"><span>線の色</span><input type="color" id="lineColor" value="#E9FF95" /><div class="line-width"><button data-width="1">1</button><button class="selected" data-width="2">2</button><button data-width="3">3</button></div></div>
+            <details class="advanced-controls" id="advancedControls" open>
+              <summary><span>詳細設定</span><small>透明度・大きさ・回転・線</small></summary>
+              <div class="slider-row"><label>透明度 <output id="opacityOut">70%</output></label><input id="opacityInput" type="range" min="15" max="100" value="70" /></div>
+              <div class="slider-row"><label>大きさ <output id="scaleOut">100%</output></label><input id="scaleInput" type="range" min="60" max="160" value="100" /></div>
+              <div class="slider-row"><label>回転 <output id="guideRotationOut">0°</output></label><input id="guideRotationInput" type="range" min="-45" max="45" value="0" /></div>
+              <div class="appearance-row"><span>線の色</span><input type="color" id="lineColor" value="#E9FF95" /><div class="line-width"><button data-width="1">1</button><button class="selected" data-width="2">2</button><button data-width="3">3</button></div></div>
+            </details>
             <p class="hint" id="guideHint">線や交点に家具の中心・端を重ねて、余白のバランスを見比べます。</p>
           </div>
 
@@ -90,7 +93,10 @@
       </main>
 
       <footer class="bottom-bar">
-        <label class="add-photo"><input id="photoInput" type="file" accept="image/*" capture="environment" /><span>＋</span>写真を追加</label>
+        <div class="photo-actions">
+          <label class="add-photo"><input id="photoInput" type="file" accept="image/*" /><span>＋</span>写真を選択</label>
+          <label class="add-photo camera-photo"><input id="cameraInput" type="file" accept="image/*" capture="environment" /><span>●</span>撮影</label>
+        </div>
         <div class="bottom-note">AIによる認識・判定は行いません</div>
         <button class="preview-button" id="previewButton">保存プレビュー <span>→</span></button>
       </footer>
